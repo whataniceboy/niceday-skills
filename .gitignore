@@ -2,3 +2,4 @@ node_modules/
 dist/
 .wrangler/
 src/csp.generated.ts
+src/strings.generated.ts

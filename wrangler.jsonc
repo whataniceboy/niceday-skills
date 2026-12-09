@@ -11,5 +11,7 @@
     "not_found_handling": "404-page"
   },
   "routes": [{ "pattern": "skills.niceday-app.com", "custom_domain": true }],
-  "workers_dev": true
+  "workers_dev": true,
+  // Skills published through the niceday-app.com content API (same database as the niceday repo; read-only here).
+  "d1_databases": [{ "binding": "DB", "database_name": "niceday-content", "database_id": "6fc0d459-3417-4cd4-87fb-9d92dc5ee6f3" }]
 }

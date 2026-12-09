@@ -55,7 +55,7 @@ jobs:
                   for src in re.findall(r'src="(/[^"]+)"', html):
                       if not (Path("dist") / src.lstrip("/")).is_file(): err(f"{f}: missing asset {src}")
                   if "{rss}" in html or "{contact}" in html: err(f"{f}: unfilled placeholder")
-          for f in ["dist/404.html", "dist/sitemap.xml", "dist/robots.txt", "src/csp.generated.ts"]:
+          for f in ["dist/404.html", "dist/sitemap.xml", "dist/robots.txt", "src/csp.generated.ts", "src/strings.generated.ts"] + [f"dist/_tpl/{l}.html" for l in ["zh", "en", "ja", "ko"]]:
               if not Path(f).is_file(): err(f"missing {f}")
           sys.exit(0 if ok else 1)
           PY
