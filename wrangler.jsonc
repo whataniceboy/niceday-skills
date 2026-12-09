@@ -1,0 +1,15 @@
+// skill shop for NiceDay. Separate Worker from niceday-app.com (niceday-app-home).
+{
+  "name": "niceday-skills",
+  "main": "src/worker.ts",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "routes": [{ "pattern": "skills.niceday-app.com", "custom_domain": true }],
+  "workers_dev": true
+}
