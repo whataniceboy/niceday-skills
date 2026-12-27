@@ -1,0 +1,11 @@
+{
+  "sources": ["ndg_v2ex", "ndg_x", "ndg_1c7", "ndg_1c7_blog", "ndg_ruanyf", "ndg_ghprofile"],
+  "events": {
+    "visitor": "访客",
+    "open": "打开",
+    "buy_top": "购买 · 页首按钮",
+    "buy_end": "购买 · 页尾按钮",
+    "buy_card": "购买 · 首页卡片",
+    "buy_text": "购买 · 正文链接"
+  }
+}

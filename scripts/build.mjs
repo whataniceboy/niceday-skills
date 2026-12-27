@@ -23,6 +23,7 @@ const UI = {
 
 const H = JSON.parse(readFileSync("content/home.json", "utf8"));
 const D = JSON.parse(readFileSync("content/detail.json", "utf8"));
+const COUNT = JSON.parse(readFileSync("content/count.json", "utf8"));
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pre = l => (l === "zh" ? "" : `/${l}`);
@@ -184,7 +185,7 @@ ${o.noindex ? "" : `<link rel="canonical" href="${url}">\n${alt}\n`}<meta name="
 ${STYLE}
 ${jsonLd(graph)}
 <script src="/app.js" defer></script></head>
-<body>
+<body${o.noindex ? "" : ` data-page="${at(lang, path)}"`}>
 <header class="wrap top">
 <a class="brand" href="${at(lang, "/")}">${logo}<span>NiceDay<small>/skills</small></span></a>
 <nav aria-label="${u.nav}">${nav("skills", at(lang, "/"), "skills")}<a href="${at(lang, "/")}#how">how</a><a href="${at(lang, "/")}#faq">faq</a><a href="${MAIN}${pre(lang)}/">niceday-app.com ↗</a><a href="${GITHUB}" rel="noopener">github ↗</a><span class="lang" role="group" aria-label="${u.lang}">${sw}</span>${themeBtn(u)}</nav>
@@ -225,7 +226,7 @@ function home(l) {
 <h3><a href="${at(l, "/design-drift-guard")}">${name}</a>${l === "zh" ? ' <span class="slug">design-drift-guard</span>' : ""}<span class="pin">new</span></h3>
 <p>${h.cardDesc}</p>
 <dl class="kv">${kv(h.cardKv)}</dl>
-<p class="links"><a href="${at(l, "/design-drift-guard")}">${h.more}</a><a href="#why">${h.whyLink}</a><a href="${BUY}" rel="noopener">${h.buy}</a></p>
+<p class="links"><a href="${at(l, "/design-drift-guard")}">${h.more}</a><a href="#why">${h.whyLink}</a><a href="${BUY}" rel="noopener" data-count="buy_card" data-page="${at(l, "/design-drift-guard")}">${h.buy}</a></p>
 </div>
 </article></div>
 <p class="more">${fill(h.next, l)}</p>
@@ -265,7 +266,7 @@ function detail(l) {
 <p class="crumb"><a href="${at(l, "/")}">skills</a> / design-drift-guard</p>
 <h1>${d.h1}</h1>
 <p class="meta">${d.meta}</p>
-<div class="buy"><div><p>${d.buyNote}</p><strong>¥39.90</strong></div><div class="btns"><a class="btn" href="${BUY}" rel="noopener">${d.buyBtn}</a><a class="btn ghost" href="#how">${d.howBtn}</a></div></div>
+<div class="buy"><div><p>${d.buyNote}</p><strong>¥39.90</strong></div><div class="btns"><a class="btn" href="${BUY}" rel="noopener" data-count="buy_top">${d.buyBtn}</a><a class="btn ghost" href="#how">${d.howBtn}</a></div></div>
 <div class="tldr"><b>TL;DR</b><p>${d.tldr}</p></div>
 <div class="md">
 <h2>${d.whyH}</h2>
@@ -309,7 +310,7 @@ function detail(l) {
 <h2>${d.pkgH}</h2>
 <p>${d.pkgD}</p>
 </div>
-<div class="end"><p>${d.foot1}${l === "zh" ? "" : " "}<a href="${mainAt(l, POST)}">${d.foot2}</a>${d.foot3}${l === "zh" ? "" : " "}<a href="${mainAt(l, "/contact")}">${d.foot4}</a>${d.foot5}</p><a class="btn" href="${BUY}" rel="noopener">${d.ctaBtn}</a></div>
+<div class="end"><p>${d.foot1}${l === "zh" ? "" : " "}<a href="${mainAt(l, POST)}">${d.foot2}</a>${d.foot3}${l === "zh" ? "" : " "}<a href="${mainAt(l, "/contact")}">${d.foot4}</a>${d.foot5}</p><a class="btn" href="${BUY}" rel="noopener" data-count="buy_end">${d.ctaBtn}</a></div>
 </main>`;
   return shell({ lang: l, path: "/design-drift-guard", title, desc: d.tldr.slice(0, 160), body, og: cover(l), ogType: "product", ld });
 }
@@ -326,13 +327,24 @@ function notFound() {
   return shell({ lang: "zh", path: "/404", title: "404 · NiceDay skills", desc: "404", body, og: cover("zh"), noindex: true });
 }
 
+// The Worker drops a tag or a button name that is not in content/count.json, so a slip there must stop the build.
+for (const tag of COUNT.sources) {
+  if (!/^[a-z0-9_-]{1,40}$/.test(tag) || ["self", "none", "other"].includes(tag)) throw new Error(`content/count.json: "${tag}" cannot be a source tag`);
+}
+const counted = html => {
+  for (const [, name] of html.matchAll(/data-count="([^"]*)"/g)) {
+    if (!Object.hasOwn(COUNT.events, name)) throw new Error(`data-count="${name}" is not in content/count.json`);
+  }
+  return html;
+};
+
 // ---------- write ----------
 rmSync("dist", { recursive: true, force: true });
 cpSync("public", "dist", { recursive: true });
 const out = (p, s) => { mkdirSync(dirname(`dist${p}`), { recursive: true }); writeFileSync(`dist${p}`, s); };
 for (const l of LANGS) {
-  out(`${pre(l)}/index.html`, home(l));
-  out(`${pre(l)}/design-drift-guard/index.html`, detail(l));
+  out(`${pre(l)}/index.html`, counted(home(l)));
+  out(`${pre(l)}/design-drift-guard/index.html`, counted(detail(l)));
 }
 out("/404.html", notFound());
 for (const l of LANGS) out(`/_tpl/${l}.html`, skillTemplate(l));
