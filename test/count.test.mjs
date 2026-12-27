@@ -94,11 +94,16 @@ test("/admin needs the key and leaves self out of the total", async () => {
   const res = await get("/admin", login("test-key")), html = await res.text();
   assert.match(res.headers.get("cache-control"), /no-store, no-transform/);
   assert.match(res.headers.get("x-robots-tag"), /noindex/);
-  const line = name => new RegExp(`<th scope="row">${name}</th>((?:<td>\\d+</td>)+)`).exec(html)[1].match(/\d+/g).map(Number);
-  // visitor, open, all buys, buy_top, buy_end, buy_card, buy_text
-  assert.deepEqual(line("合计（不含 self）"), [0, 2, 2, 1, 1, 0, 0]);
-  assert.deepEqual(line(COUNT.sources[0]), [0, 2, 1, 1, 0, 0, 0]);
-  assert.deepEqual(line("self（自己人）"), [0, 1, 1, 1, 0, 0, 0]);
+  // The first table is the skill page. Read each row by column name, so that a new event does not move the numbers.
+  const cols = [.../<tr><th>来源标记<\/th>((?:<th>[^<]+<\/th>)+)<\/tr>/.exec(html)[1].matchAll(/<th>([^<]+)</g)].map(m => m[1]);
+  const line = name => {
+    const n = new RegExp(`<th scope="row">${name}</th>((?:<td>\\d+</td>)+)`).exec(html)[1].match(/\d+/g).map(Number);
+    assert.equal(n.length, cols.length);
+    return Object.fromEntries(n.map((v, i) => [cols[i], v]).filter(([, v]) => v));
+  };
+  assert.deepEqual(line("合计（不含 self）"), { 打开: 2, 点购买: 2, 页首按钮: 1, 页尾按钮: 1 });
+  assert.deepEqual(line(COUNT.sources[0]), { 打开: 2, 点购买: 1, 页首按钮: 1 });
+  assert.deepEqual(line("self（自己人）"), { 打开: 1, 点购买: 1, 页首按钮: 1 });
   assert.match(await (await get("/admin?from=2020-01-01&to=2020-01-31", login("test-key"))).text(), /这段时间没有记录/);
   await clear();
 });
