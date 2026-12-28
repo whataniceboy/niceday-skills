@@ -2,10 +2,12 @@
 // (same rules as niceday-app.com), adds security headers, and renders skills published through the
 // niceday-app.com content API (D1 table `skills`, shared database niceday-content): their detail pages
 // come from the dist/_tpl/<lang>.html template, and their cards are added to the home page.
+// It also keeps the page and buy-button counts (src/counts.ts).
+import { handleAdmin, handleCount } from "./counts";
 import { CSP } from "./csp.generated";
 import { STRINGS } from "./strings.generated";
 
-interface Env { ASSETS: Fetcher; DB?: D1Database }
+interface Env { ASSETS: Fetcher; DB?: D1Database; ADMIN_KEY?: string }
 
 const LANGS = ["zh", "en", "ja", "ko"] as const;
 type Lang = (typeof LANGS)[number];
@@ -81,22 +83,22 @@ function card(s: Skill, l: Lang): string {
 <h3><a href="${href}">${esc(t.name)}</a>${l === "zh" && t.name !== s.slug ? ` <span class="slug">${esc(s.slug)}</span>` : ""}${s.badge ? `<span class="pin">${esc(s.badge)}</span>` : ""}</h3>
 ${t.short ? `<p>${t.short}</p>` : ""}
 ${kv}
-<p class="links"><a href="${href}">${u.more}</a>${s.buy ? `<a href="${esc(s.buy)}" rel="noopener">${t.buyLabel ?? u.buy}</a>` : ""}</p>
+<p class="links"><a href="${href}">${u.more}</a>${s.buy ? `<a href="${esc(s.buy)}" rel="noopener" data-count="buy_card" data-page="${href}">${t.buyLabel ?? u.buy}</a>` : ""}</p>
 </div>
 </article>`;
 }
 
 function detailBody(s: Skill, l: Lang): string {
   const t = text(s, l), u = STRINGS[l], price = money(s);
-  const buyBtn = s.buy ? `<a class="btn" href="${esc(s.buy)}" rel="noopener">${t.buyLabel ?? u.buy}</a>` : "";
+  const buyBtn = (place: string) => (s.buy ? `<a class="btn" href="${esc(s.buy)}" rel="noopener" data-count="${place}">${t.buyLabel ?? u.buy}</a>` : "");
   return `<main class="wrap page">
 <p class="crumb"><a href="${prefixed(l, "/")}">skills</a> / ${esc(s.slug)}</p>
 <h1>${esc(t.name)}</h1>
 ${t.meta ? `<p class="meta">${t.meta}</p>` : ""}
-${price || buyBtn ? `<div class="buy"><div><p>${t.buyNote ?? u.buyNote}</p>${price ? `<strong>${esc(price)}</strong>` : ""}</div><div class="btns">${buyBtn}</div></div>` : ""}
+${price || s.buy ? `<div class="buy"><div><p>${t.buyNote ?? u.buyNote}</p>${price ? `<strong>${esc(price)}</strong>` : ""}</div><div class="btns">${buyBtn("buy_top")}</div></div>` : ""}
 ${t.tldr ? `<div class="tldr"><b>TL;DR</b><p>${t.tldr}</p></div>` : ""}
 ${t.html ? `<div class="md">\n${t.html}\n</div>` : ""}
-${buyBtn ? `<div class="end"><p></p>${buyBtn}</div>` : ""}
+${s.buy ? `<div class="end"><p></p>${buyBtn("buy_end")}</div>` : ""}
 </main>`;
 }
 
@@ -129,6 +131,9 @@ function skillAt(path: string): [Skill, Lang] | null {
   return s ? [s, (m[1] as Lang | undefined) ?? "zh"] : null;
 }
 
+// True for the exact address of a page, such as /design-drift-guard or /en/design-drift-guard.
+const pageExists = (path: string) => LANGS.some(l => [...PAGES].some(p => prefixed(l, p) === path)) || !!skillAt(path);
+
 function secure(res: Response, path: string): Response {
   const r = new Response(res.body, res);
   const type = r.headers.get("content-type") ?? "";
@@ -148,7 +153,14 @@ export default {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     if (path === "/_tpl" || path.startsWith("/_tpl/")) return env.ASSETS.fetch(new Request(new URL("/404-not-here", req.url)));
+    if (path === "/admin" && env.ADMIN_KEY) return handleAdmin(req, env.DB, env.ADMIN_KEY, [...PAGES]);
     const refreshing = await ensureSkills(env, ctx);
+    if (path === "/count" && req.method === "POST") {
+      return handleCount(req, env.DB, async page => {
+        if (!pageExists(page) && refreshing) await refreshing;
+        return pageExists(page);
+      });
+    }
     let dyn = skillAt(path);
     // A skill published a moment ago: the list in memory may be stale, so wait for the refresh before giving a 404.
     if (!dyn && refreshing && !PAGES.has(path) && /^(?:\/(en|ja|ko))?\/[a-z0-9.-]+$/.test(path)) { await refreshing; dyn = skillAt(path); }

@@ -59,6 +59,8 @@ jobs:
               if not Path(f).is_file(): err(f"missing {f}")
           sys.exit(0 if ok else 1)
           PY
+      - name: Check the counts and the security header
+        run: npm test
       - name: Bundle the Worker (dry run)
         run: npx wrangler deploy --dry-run --outdir /tmp/worker
 
